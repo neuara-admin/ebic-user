@@ -756,6 +756,23 @@ class _HealthPassQuoteReviewScreenState extends State<HealthPassQuoteReviewScree
                     amount: '+₹${q.tax.toInt()}',
                     isDark: isDark,
                   ),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppColors.slate100,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    'Covers ${q.memberCount} ${q.memberCount == 1 ? 'member' : 'members'} for $_durationMonths ${_durationMonths == 1 ? 'month' : 'months'}. Includes monthly chef visit entitlements (single meals B/L/D), dietitian consultations, and personalized diet plans. Combo meals (BL/LD) and visits beyond the monthly quota incur standard time-based chef booking charges.',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: AppColors.slate600,
+                      height: 1.4,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),

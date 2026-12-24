@@ -515,11 +515,19 @@ class _QuoteReviewScreenState extends State<QuoteReviewScreen> {
             style: TextStyle(fontSize: 12, color: AppColors.slate500),
           ),
           const SizedBox(height: 16),
-          // Option 1: Quick Return to Catalogue
+          // Option 1: Quick Return to Catalogue (or redirect to Chef's Menu from Diet Plan)
           InkWell(
             onTap: () {
+              final isFromDietPlan =
+                  widget.bookingConfig['bookingMode'] == 'ASSIGNED_MEAL' ||
+                  widget.bookingConfig['dietPlanMealId'] != null ||
+                  widget.bookingConfig['isDietPlan'] == true;
               Navigator.pop(context); // close sheet
-              Navigator.pop(context); // return to catalogue
+              if (isFromDietPlan) {
+                Navigator.pushNamed(context, AppRoutes.bookChefCatalogue);
+              } else {
+                Navigator.pop(context); // return to catalogue
+              }
             },
             borderRadius: BorderRadius.circular(14),
             child: Container(
@@ -3197,20 +3205,18 @@ class _QuoteReviewScreenState extends State<QuoteReviewScreen> {
                                   ],
                                 ),
                               ),
-                              const SizedBox(height: 5),
-                              Text(
-                                lineTotal > 0
-                                    ? '₹${lineTotal.toStringAsFixed(0)}'
-                                    : 'FREE',
-                                textAlign: TextAlign.end,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold,
-                                  color: lineTotal > 0
-                                      ? AppColors.slate900
-                                      : AppColors.successDark,
+                              if (lineTotal > 0) ...[
+                                const SizedBox(height: 5),
+                                Text(
+                                  '₹${lineTotal.toStringAsFixed(0)}',
+                                  textAlign: TextAlign.end,
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.bold,
+                                    color: AppColors.slate900,
+                                  ),
                                 ),
-                              ),
+                              ],
                             ],
                           ),
                         ],

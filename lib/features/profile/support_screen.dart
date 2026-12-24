@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
 import '../../core/theme/app_colors.dart';
@@ -20,25 +21,9 @@ class _SupportScreenState extends State<SupportScreen> with SingleTickerProvider
 
   List<Map<String, dynamic>> _tickets = [];
   List<Map<String, dynamic>> _articles = [];
-  bool _isLoadingTickets = true;
   bool _isLoadingArticles = false;
   String _faqSearch = '';
   String _selectedFaqCategory = 'ALL';
-
-  // Section 33 Support Categories (aligned with backend SupportTicketCategory enum)
-  final List<String> _categories = [
-    'ORDER',
-    'CHEF',
-    'PAYMENT',
-    'REFUND',
-    'HEALTH_PASS',
-    'CONSULTATION',
-    'DIET_PLAN',
-    'ACCOUNT',
-    'PROMOTION',
-    'TECHNICAL',
-    'OTHER',
-  ];
 
   @override
   void initState() {
@@ -85,7 +70,6 @@ class _SupportScreenState extends State<SupportScreen> with SingleTickerProvider
   }
 
   Future<void> _fetchTickets() async {
-    setState(() => _isLoadingTickets = true);
     try {
       final res = await _api.get<dynamic>(ApiEndpoints.supportTickets);
       if (res.success && res.data != null) {
@@ -101,145 +85,11 @@ class _SupportScreenState extends State<SupportScreen> with SingleTickerProvider
         if (mounted) {
           setState(() {
             _tickets = list.map((e) => Map<String, dynamic>.from(e as Map)).toList();
-            _isLoadingTickets = false;
           });
           return;
         }
       }
     } catch (_) {}
-
-    if (mounted) {
-      setState(() => _isLoadingTickets = false);
-    }
-  }
-
-  void _showCreateTicketDialog({String? prefillCategory, String? prefillOrderId}) {
-    String selectedCategory = prefillCategory ?? _categories.first;
-    if (selectedCategory == 'BOOKING') {
-      selectedCategory = 'ORDER';
-    }
-    if (!_categories.contains(selectedCategory)) {
-      selectedCategory = _categories.first;
-    }
-    final subjectCtrl = TextEditingController();
-    final messageCtrl = TextEditingController();
-    bool isSubmitting = false;
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.only(
-            top: 24,
-            left: 20,
-            right: 20,
-            bottom: MediaQuery.of(ctx).viewInsets.bottom + 24,
-          ),
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Expanded(
-                      child: Text(
-                        'Raise Support Ticket',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                    IconButton(icon: const Icon(Icons.close), onPressed: () => Navigator.pop(ctx)),
-                  ],
-                ),
-                if (prefillOrderId != null)
-                  Container(
-                    margin: const EdgeInsets.only(top: 8, bottom: 8),
-                    padding: const EdgeInsets.all(8),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySubtle,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.link, size: 16, color: AppColors.primary),
-                        const SizedBox(width: 8),
-                        Text('Linked to Order #$prefillOrderId', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-                      ],
-                    ),
-                  ),
-                const SizedBox(height: 14),
-
-                DropdownButtonFormField<String>(
-                  isExpanded: true, // fit the field width; long options don't overflow
-                  value: selectedCategory,
-                  decoration: const InputDecoration(labelText: 'Issue Category'),
-                  items: _categories.map((c) => DropdownMenuItem(value: c, child: Text(c.replaceAll('_', ' ')))).toList(),
-                  onChanged: (val) {
-                    if (val != null) setSheetState(() => selectedCategory = val);
-                  },
-                ),
-                const SizedBox(height: 12),
-
-                TextField(
-                  controller: subjectCtrl,
-                  decoration: const InputDecoration(labelText: 'Subject', hintText: 'Brief summary of issue'),
-                ),
-                const SizedBox(height: 12),
-
-                TextField(
-                  controller: messageCtrl,
-                  maxLines: 4,
-                  decoration: const InputDecoration(
-                    labelText: 'Details / Description',
-                    hintText: 'Describe your query or problem in detail...',
-                  ),
-                ),
-                const SizedBox(height: 20),
-
-                EbicButton(
-                  label: 'Submit Ticket',
-                  isLoading: isSubmitting,
-                  onPressed: () async {
-                    if (subjectCtrl.text.trim().isEmpty || messageCtrl.text.trim().isEmpty) return;
-                    setSheetState(() => isSubmitting = true);
-
-                    try {
-                      final Map<String, dynamic> body = {
-                        'category': selectedCategory,
-                        'subject': subjectCtrl.text.trim(),
-                        'description': messageCtrl.text.trim(),
-                      };
-                      if (prefillOrderId != null) {
-                        body['orderId'] = prefillOrderId;
-                      }
-
-                      await _api.post<Map<String, dynamic>>(
-                        ApiEndpoints.supportTickets,
-                        body: body,
-                      );
-                      if (mounted) {
-                        Navigator.pop(ctx);
-                        _fetchTickets();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Support ticket raised. Priority team assigned.')),
-                        );
-                      }
-                    } catch (e) {
-                      setSheetState(() => isSubmitting = false);
-                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error: $e')));
-                    }
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
   }
 
   void _openTicketChat(Map<String, dynamic> ticket) {
@@ -570,7 +420,7 @@ class _SupportScreenState extends State<SupportScreen> with SingleTickerProvider
           indicatorColor: AppColors.primary,
           tabs: const [
             Tab(text: 'FAQs & Guides'),
-            Tab(text: 'My Tickets'),
+            Tab(text: 'Call & Chat'),
           ],
         ),
       ),
@@ -730,81 +580,115 @@ class _SupportScreenState extends State<SupportScreen> with SingleTickerProvider
             ),
           ),
 
-          // Tickets Tab
-          _isLoadingTickets
-              ? const Center(child: CircularProgressIndicator())
-              : _tickets.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.inbox_outlined, size: 56, color: isDark ? AppColors.slate700 : AppColors.slate300),
-                          const SizedBox(height: 12),
-                          Text('No support tickets raised', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: isDark ? Colors.white : AppColors.slate900)),
-                          const SizedBox(height: 4),
-                          Text('If you have any issues, tap below to raise a ticket.', style: TextStyle(color: isDark ? AppColors.slate400 : AppColors.slate500, fontSize: 12)),
-                          const SizedBox(height: 20),
-                          EbicButton(
-                            label: 'Raise Ticket',
-                            icon: Icons.add,
-                            onPressed: () => _showCreateTicketDialog(),
+          // Call & Chat Support Tab (ticket-creation flow removed)
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              EbicCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySubtle,
+                            borderRadius: BorderRadius.circular(12),
                           ),
-                        ],
-                      ),
-                    )
-                  : RefreshIndicator(
-                      onRefresh: _fetchTickets,
-                      child: ListView.separated(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _tickets.length,
-                        separatorBuilder: (_, __) => const SizedBox(height: 12),
-                        itemBuilder: (ctx, idx) {
-                          final t = _tickets[idx];
-                          final ticketNum = t['ticketNumber'] ?? '';
-                          return EbicCard(
-                            onTap: () => _openTicketChat(t),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        ticketNum.isNotEmpty ? '#$ticketNum' : (t['category'] ?? 'SUPPORT'),
-                                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: isDark ? AppColors.primaryLight : AppColors.primaryDark),
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    StatusBadge(status: t['status'] ?? 'OPEN'),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  t['subject'] ?? 'Ticket',
-                                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14, color: isDark ? Colors.white : AppColors.slate900),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  t['description'] ?? t['message'] ?? '',
-                                  style: TextStyle(fontSize: 12, color: isDark ? AppColors.slate400 : AppColors.slate600),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
+                          child: const Icon(Icons.call_rounded, color: AppColors.primary, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Call Customer Support',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Speak directly with our support team (8 AM – 10 PM)',
+                                style: TextStyle(fontSize: 12, color: AppColors.slate500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: 14),
+                    EbicButton(
+                      label: 'Call Support',
+                      icon: Icons.phone_in_talk_rounded,
+                      onPressed: () async {
+                        final uri = Uri(scheme: 'tel', path: '+918000000000');
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri);
+                        } else if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Unable to open phone dialer.')),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              EbicCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppColors.primarySubtle,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.chat_bubble_rounded, color: AppColors.primary, size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Live Chat Support',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'Chat with our support team if you need quick help',
+                                style: TextStyle(fontSize: 12, color: AppColors.slate500),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    EbicButton(
+                      label: 'Start Live Chat',
+                      icon: Icons.forum_outlined,
+                      onPressed: () {
+                        if (_tickets.isNotEmpty) {
+                          _openTicketChat(_tickets.first);
+                        } else {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Connecting to live support chat...')),
+                          );
+                        }
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.primary,
-        icon: const Icon(Icons.support_agent, color: Colors.white),
-        label: const Text('New Ticket', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        onPressed: () => _showCreateTicketDialog(),
       ),
     );
   }

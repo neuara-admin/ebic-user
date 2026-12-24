@@ -302,23 +302,6 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 12),
-              Center(
-                child: TextButton.icon(
-                  onPressed: () {
-                    Navigator.pushNamedAndRemoveUntil(context, AppRoutes.mainShell, (route) => false);
-                  },
-                  icon: Icon(Icons.explore_outlined, size: 16, color: isDark ? AppColors.slate300 : AppColors.slate600),
-                  label: Text(
-                    'Explore App as Guest',
-                    style: TextStyle(
-                      color: isDark ? AppColors.slate300 : AppColors.slate600,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
               const SizedBox(height: 20),
             ],
           ),

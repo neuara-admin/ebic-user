@@ -1352,7 +1352,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 12),
                   ],
 
-                  // 3. Auto-Scrolling Interactive Media Carousel (TOP POSITION)
+                  // 3. Banners (TOP POSITION)
                   if (_parseBanners() case final banners?
                       when banners.isNotEmpty) ...[
                     RepaintBoundary(
@@ -1364,20 +1364,18 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 18),
                   ],
 
-                  // 4. Primary State-Driven Action Card (Active Chef Order OR Private Chef in Your Kitchen)
+                  // 4. Book Your Chef (Active Chef Order OR Private Chef in Your Kitchen)
                   _buildActiveServiceCard(),
                   const SizedBox(height: 16),
 
-
-                  // 5. Health Pass Section (Placed directly below Private Chef section)
-                  _buildHealthPassSection(),
+                  // 5. Quick Actions
+                  _buildQuickActionsRow(),
                   const SizedBox(height: 16),
 
-                  // 6. In-Depth Health Progress & Vitals Section
+                  // 6. Health Hub (Health Progress & Vitals + Clinical Journey)
                   _buildHealthSnapshotCard(),
                   const SizedBox(height: 16),
 
-                  // 7. Clinical Health Journey Stepper (Only for Health Pass members)
                   if (_healthPassStage != HealthPassStage.noPass) ...[
                     HealthJourneyStepper(
                       currentStage: _healthPassStage,
@@ -1392,24 +1390,24 @@ class _HomeScreenState extends State<HomeScreen> {
                     const SizedBox(height: 16),
                   ],
 
-                  // 8. Assigned Dietitian Card (when detailed consultation is completed)
-                  if (_completedConsultation != null) ...[
+                  if (_completedConsultation != null &&
+                      _healthPass != null &&
+                      _healthPass!.isActive &&
+                      !_healthPass!.isExpired) ...[
                     _buildAssignedDietitianCard(_completedConsultation!),
                     const SizedBox(height: 16),
                   ],
 
-                  // 9. Today's Detailed Meal Schedule (only if meal plan is assigned and has meals for today)
                   if (_hasTodayPrescribedMeals) ...[
                     _buildTodayPlanCard(),
                     const SizedBox(height: 16),
                   ],
 
-
-                  // 11. Bento Quick Actions Row (Placed below cards of clinical nutrition)
-                  _buildQuickActionsRow(),
+                  // 7. Health Pass Section
+                  _buildHealthPassSection(),
                   const SizedBox(height: 16),
 
-                  // 12. Contextual Refer & Earn Card (Section 5 & 6)
+                  // 8. Contextual Refer & Earn Card
                   _buildContextualReferralCard(),
                   const SizedBox(height: 16),
 
@@ -1952,407 +1950,211 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  Widget _buildBespokeFeatureTile({
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.white.withValues(alpha: 0.08),
-          width: 0.8,
-        ),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          Container(
-            padding: const EdgeInsets.all(5),
-            decoration: BoxDecoration(
-              color: iconColor.withValues(alpha: 0.15),
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Icon(icon, size: 14, color: iconColor),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            subtitle,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.65),
-              fontSize: 9.5,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 
   Widget _buildPrivateChefHeroCard() {
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF091411), // Deep dark obsidian emerald
-            Color(0xFF0D251D), // Rich forest emerald
-            Color(0xFF041913), // Deep ground
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(
-          color: const Color(0xFF10B981).withValues(alpha: 0.32),
-          width: 1.2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF10B981).withValues(alpha: 0.12),
-            blurRadius: 28,
-            offset: const Offset(0, 10),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Book a Chef Help',
+          style: TextStyle(
+            fontSize: 19,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            color: isDark ? Colors.white : AppColors.slate900,
           ),
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.4),
-            blurRadius: 16,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        children: [
-          // 1. Atmospheric Ambient Radial Glow on Top-Right
-          Positioned(
-            top: -50,
-            right: -40,
-            child: Container(
-              width: 190,
-              height: 190,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  colors: [
-                    const Color(0xFF10B981).withValues(alpha: 0.22),
-                    const Color(0xFF059669).withValues(alpha: 0.08),
-                    Colors.transparent,
-                  ],
+        ),
+        const SizedBox(height: 12),
+        GestureDetector(
+          onTap: () => _handleBookChefTap(context),
+          child: Container(
+            height: 138,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: isDark
+                    ? const [Color(0xFF2B2118), Color(0xFF1F1812)]
+                    : const [Color(0xFFFFF8F0), Color(0xFFFEEBD6)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(
+                color: isDark
+                    ? const Color(0xFF4A3828)
+                    : const Color(0xFFF5DEC4),
+                width: 1,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: isDark ? 0.25 : 0.05),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
                 ),
-              ),
+              ],
             ),
-          ),
-
-          // 2. Artistic Culinary Toque Watermark
-          Positioned(
-            right: -14,
-            top: 26,
-            child: Opacity(
-              opacity: 0.05,
-              child: const Icon(
-                Icons.soup_kitchen_rounded,
-                size: 155,
-                color: Colors.white,
-              ),
-            ),
-          ),
-
-          // 3. Card Content
-          Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            clipBehavior: Clip.antiAlias,
+            child: Stack(
               children: [
-                // Top Header Row with Live Status & Arrival Time (Flexible to prevent horizontal overflow)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    // Live On-Demand Dispatch Pill
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF064E3B).withValues(alpha: 0.7),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.4),
-                            width: 1,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Container(
-                              width: 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: const Color(0xFF34D399),
-                                shape: BoxShape.circle,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: const Color(0xFF34D399).withValues(alpha: 0.8),
-                                    blurRadius: 6,
-                                    spreadRadius: 1,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 5),
-                            const Flexible(
-                              child: Text(
-                                'ON-DEMAND DISPATCH',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Color(0xFFA7F3D0),
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 0.5,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-
-                    // ETA Pill
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.14),
-                          width: 1,
-                        ),
-                      ),
-                      child: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.bolt_rounded,
-                            size: 13,
-                            color: Color(0xFFFBBF24),
-                          ),
-                          SizedBox(width: 4),
-                          Text(
-                            '~20 mins arrival',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
+                // Subtle decorative culinary glow on the right
+                Positioned(
+                  right: -24,
+                  bottom: -24,
+                  child: Container(
+                    width: 150,
+                    height: 150,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: RadialGradient(
+                        colors: [
+                          const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                          Colors.transparent,
                         ],
                       ),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Editorial Headline
-                const Text(
-                  'Private Chef in Your Kitchen',
-                  style: TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                    color: Colors.white,
-                    letterSpacing: -0.5,
-                    height: 1.2,
                   ),
                 ),
-                const SizedBox(height: 8),
-
-                // Evocative Subtitle
-                Text(
-                  'Five-star executive chefs arrive at your doorstep with fresh produce, cook live in your kitchen, and leave it sparkling clean.',
-                  style: TextStyle(
-                    color: Colors.white.withValues(alpha: 0.8),
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w400,
-                    height: 1.45,
-                  ),
-                ),
-                const SizedBox(height: 16),
-
-                // 3-Pillar Micro-Bento Features Grid
-                Row(
-                  children: [
-                    Expanded(
-                      child: _buildBespokeFeatureTile(
-                        icon: Icons.local_fire_department_rounded,
-                        iconColor: const Color(0xFFF59E0B),
-                        title: 'Live Cooked',
-                        subtitle: 'Hot & fresh',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildBespokeFeatureTile(
-                        icon: Icons.cleaning_services_rounded,
-                        iconColor: const Color(0xFF10B981),
-                        title: 'Zero Cleanup',
-                        subtitle: 'Spotless',
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _buildBespokeFeatureTile(
-                        icon: Icons.verified_user_rounded,
-                        iconColor: const Color(0xFF38BDF8),
-                        title: 'Verified Chefs',
-                        subtitle: 'Top certified',
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-
-                // Trust & Pricing Micro-Strip
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.25),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.white.withValues(alpha: 0.06),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      // Star Rating
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.2),
-                          borderRadius: BorderRadius.circular(6),
+                // Right-side Chef Visual Illustration / Emblem
+                Positioned(
+                  right: 12,
+                  bottom: 0,
+                  top: 8,
+                  child: SizedBox(
+                    width: 126,
+                    child: Stack(
+                      alignment: Alignment.bottomCenter,
+                      children: [
+                        Container(
+                          width: 112,
+                          height: 112,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.white.withValues(alpha: 0.65),
+                          ),
                         ),
-                        child: const Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            Icon(Icons.star_rounded, size: 13, color: Color(0xFFFBBF24)),
-                            SizedBox(width: 3),
-                            Text(
-                              '4.9',
-                              style: TextStyle(
-                                color: Color(0xFFFDE68A),
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? const Color(0xFF3A2D20)
+                                    : Colors.white,
+                                shape: BoxShape.circle,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: const Color(0xFFD97706)
+                                        .withValues(alpha: 0.15),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              child: const Icon(
+                                Icons.soup_kitchen_rounded,
+                                size: 46,
+                                color: Color(0xFFD97706),
                               ),
                             ),
+                            const SizedBox(height: 10),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isDark
+                                    ? Colors.black.withValues(alpha: 0.35)
+                                    : Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Text(
+                                '4.9 ★ Verified',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark
+                                      ? const Color(0xFFFDE68A)
+                                      : AppColors.slate800,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
                           ],
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Over 5,000+ meals cooked • Sanitized kits',
-                          style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.72),
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w500,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      ],
+                    ),
+                  ),
+                ),
+                // Left Content: Lightning Icon, Title, Availability Subtitle
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 146, 18),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Container(
+                        width: 34,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF59E0B).withValues(alpha: 0.16),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(
+                          Icons.bolt_rounded,
+                          color: Color(0xFFD97706),
+                          size: 22,
                         ),
                       ),
-                      const SizedBox(width: 6),
-                      const Text(
-                        'From ₹299',
+                      const SizedBox(height: 10),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Instant Chef',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                                color: isDark ? Colors.white : AppColors.slate900,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 22,
+                            color: isDark ? Colors.white70 : AppColors.slate800,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Available in ~20 mins • From ₹299',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: Color(0xFF34D399),
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.72)
+                              : AppColors.slate600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 16),
-
-                // Single Primary Action: Book a Private Chef
-                SizedBox(
-                  width: double.infinity,
-                  child: GestureDetector(
-                    onTap: () => _handleBookChefTap(context),
-                    child: Container(
-                      height: 48,
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF059669), Color(0xFF10B981)],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(14),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.35),
-                            blurRadius: 14,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: const Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(
-                            Icons.soup_kitchen_rounded,
-                            color: Colors.white,
-                            size: 18,
-                          ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Book a Private Chef',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 14,
-                              letterSpacing: 0.3,
-                            ),
-                          ),
-                          SizedBox(width: 6),
-                          Icon(
-                            Icons.arrow_forward_rounded,
-                            color: Colors.white70,
-                            size: 16,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -3596,12 +3398,17 @@ class _HomeScreenState extends State<HomeScreen> {
             _healthPass!.status == 'EXPIRED' ||
             (!_healthPass!.isActive && _healthPass!.status != 'CANCELLED'));
 
-    // Case 1: Expired Health Pass -> Prominent Renewal Section
-    if (isExpired) {
+    // Case 1: Expired Health Pass -> Show Renew card for 2–3 days after expiry,
+    // then transition to Health Pass Plans showcase.
+    final endDate = _healthPass?.endDate;
+    final daysSinceExpiry = endDate != null
+        ? DateTime.now().difference(endDate).inDays
+        : 999;
+    if (isExpired && daysSinceExpiry <= 3) {
       return _buildExpiredHealthPassCard(_healthPass!);
     }
 
-    // Case 2: No Health Pass Taken Yet -> Health Pass Showcase Section
+    // Case 2: No active Health Pass (or expired > 3 days) -> Health Pass Showcase Section
     if (!hasPass) {
       return _buildNoHealthPassShowcaseCard();
     }
@@ -3981,68 +3788,276 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildActiveHealthPassCard(MyHealthPassModel pass) {
-    return EbicCard(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final hasDietPlan = _hasTodayPrescribedMeals;
+    final startLabel = pass.startDate != null ? _formatDate(pass.startDate!) : 'Active';
+    final endLabel = pass.endDate != null ? _formatDate(pass.endDate!) : 'Pending';
+
+    void openPassDetails() {
+      if (widget.onNavigateTab != null) {
+        widget.onNavigateTab!(3); // Health Pass is tab index 3 in MainNavShell
+      } else {
+        Navigator.pushNamed(context, AppRoutes.healthPass);
+      }
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: isDark
+              ? const [Color(0xFF0E291A), Color(0xFF0A1D13)]
+              : const [Color(0xFFF3FDF5), Color(0xFFE6F9EA)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: isDark
+              ? const Color(0xFF1F5E38)
+              : const Color(0xFFB7E9C4),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF16A34A).withValues(alpha: isDark ? 0.14 : 0.06),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Top Header: Shield Icon, Title + Active Pill, View Plan > Pill
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: AppColors.primarySubtle,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(
-                      Icons.health_and_safety,
-                      color: AppColors.primary,
-                      size: 18,
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  const Text(
-                    'EBIC Health Pass',
-                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
-                  ),
-                ],
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: isDark
+                      ? const Color(0xFF14532D)
+                      : const Color(0xFFD8F5DF),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: const Icon(
+                  Icons.health_and_safety_rounded,
+                  color: Color(0xFF15803D),
+                  size: 24,
+                ),
               ),
-              StatusBadge(label: 'ACTIVE', color: AppColors.success),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          'Health Pass',
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            fontWeight: FontWeight.w800,
+                            color: isDark ? Colors.white : AppColors.slate900,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22C55E).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 12,
+                                color: Color(0xFF15803D),
+                              ),
+                              SizedBox(width: 4),
+                              Text(
+                                'Active',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF15803D),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      pass.endDate != null
+                          ? '${pass.planName} • Valid till ${_formatDate(pass.endDate!)}'
+                          : '${pass.planName} • ${pass.coveredMembersCount} Members',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: isDark
+                            ? Colors.white.withValues(alpha: 0.72)
+                            : AppColors.slate600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: openPassDetails,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: isDark
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.white,
+                  foregroundColor: isDark ? Colors.white : AppColors.slate900,
+                  side: BorderSide(
+                    color: isDark
+                        ? Colors.white.withValues(alpha: 0.24)
+                        : AppColors.slate300,
+                  ),
+                  shape: const StadiumBorder(),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'View Plan',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    SizedBox(width: 2),
+                    Icon(Icons.chevron_right_rounded, size: 16),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            pass.planName,
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            pass.endDate != null
-                ? 'Valid until ${_formatDate(pass.endDate!)} • ${pass.coveredMembersCount} Household Members Covered'
-                : 'Pass countdown starts upon clinical kickoff consultation',
-            style: const TextStyle(
-              color: AppColors.slate500,
-              fontSize: 13,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 14),
-          EbicButton(
-            label: 'Manage Health Pass',
-            icon: Icons.card_membership_rounded,
-            onPressed: () {
-              if (widget.onNavigateTab != null) {
-                widget.onNavigateTab!(
-                  3,
-                ); // Health Pass is tab index 3 in MainNavShell
-              } else {
-                Navigator.pushNamed(context, AppRoutes.healthPass);
-              }
-            },
+          const SizedBox(height: 16),
+          // 4-Step Milestone Timeline
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _buildHealthPassTimelineStep(
+                icon: Icons.check_rounded,
+                title: 'Health Pass\nTaken',
+                subtitle: startLabel,
+                completed: true,
+                isDark: isDark,
+              ),
+              _buildHealthPassTimelineConnector(active: true),
+              _buildHealthPassTimelineStep(
+                icon: Icons.assignment_turned_in_rounded,
+                title: 'Consultation\nCompleted',
+                subtitle: hasDietPlan ? 'Done' : 'Scheduled',
+                completed: hasDietPlan,
+                isDark: isDark,
+              ),
+              _buildHealthPassTimelineConnector(active: hasDietPlan),
+              _buildHealthPassTimelineStep(
+                icon: Icons.description_rounded,
+                title: 'Diet Plan\nActive',
+                subtitle: hasDietPlan ? 'Active' : 'Pending',
+                completed: hasDietPlan,
+                isDark: isDark,
+              ),
+              _buildHealthPassTimelineConnector(active: false),
+              _buildHealthPassTimelineStep(
+                icon: Icons.workspace_premium_rounded,
+                title: 'Health Pass\nEnds',
+                subtitle: endLabel,
+                completed: false,
+                isDark: isDark,
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildHealthPassTimelineStep({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool completed,
+    required bool isDark,
+  }) {
+    final activeGreen = const Color(0xFF16A34A);
+    return Expanded(
+      child: Column(
+        children: [
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: completed
+                  ? activeGreen
+                  : (isDark
+                      ? const Color(0xFF14532D)
+                      : const Color(0xFFD1F2D9)),
+            ),
+            child: Icon(
+              icon,
+              size: 15,
+              color: completed ? Colors.white : activeGreen,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            title,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 10.5,
+              height: 1.2,
+              fontWeight: completed ? FontWeight.w700 : FontWeight.w600,
+              color: completed
+                  ? (isDark ? const Color(0xFF86EFAC) : const Color(0xFF15803D))
+                  : (isDark ? Colors.white : AppColors.slate800),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 9.5,
+              color: isDark
+                  ? Colors.white.withValues(alpha: 0.6)
+                  : AppColors.slate500,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHealthPassTimelineConnector({required bool active}) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 13),
+      child: Container(
+        width: 14,
+        height: 2,
+        color: active
+            ? const Color(0xFF22C55E)
+            : const Color(0xFF86EFAC).withValues(alpha: 0.65),
       ),
     );
   }

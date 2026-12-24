@@ -198,7 +198,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.slate950,
+      backgroundColor: const Color(0xFFFBFBF7),
       body: Stack(
         children: [
           // Dynamic ambient radiant backgrounds
@@ -311,18 +311,18 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             width: 140,
                             height: 140,
                             decoration: BoxDecoration(
-                              color: const Color(0xFF06331E),
+                              color: Colors.white,
                               borderRadius: BorderRadius.circular(32),
                               border: Border.all(
-                                color: const Color(0xFF34D399).withOpacity(0.35),
+                                color: AppColors.primary.withOpacity(0.22),
                                 width: 1.5,
                               ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: AppColors.primaryLight.withOpacity(0.40),
-                                  blurRadius: 36,
-                                  offset: const Offset(0, 14),
-                                  spreadRadius: 2,
+                                  color: AppColors.primary.withOpacity(0.14),
+                                  blurRadius: 28,
+                                  offset: const Offset(0, 12),
+                                  spreadRadius: 1,
                                 ),
                               ],
                             ),
@@ -347,15 +347,9 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 44,
                           fontWeight: FontWeight.w900,
-                          color: Colors.white,
+                          color: AppColors.slate900,
                           letterSpacing: 3.0,
                           height: 1.0,
-                          shadows: [
-                            Shadow(
-                              color: AppColors.primaryLight.withOpacity(0.5),
-                              blurRadius: 20,
-                            ),
-                          ],
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -366,7 +360,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                         style: GoogleFonts.plusJakartaSans(
                           fontSize: 12,
                           fontWeight: FontWeight.w800,
-                          color: AppColors.emerald400,
+                          color: AppColors.primary,
                           letterSpacing: 4.5,
                         ),
                       ),
@@ -376,15 +370,15 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
                         decoration: BoxDecoration(
-                          color: AppColors.slate900.withOpacity(0.75),
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: AppColors.primaryLight.withOpacity(0.25),
+                            color: AppColors.primary.withOpacity(0.22),
                             width: 1,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.3),
+                              color: Colors.black.withOpacity(0.05),
                               blurRadius: 8,
                               offset: const Offset(0, 2),
                             ),
@@ -395,7 +389,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                           children: [
                             const Icon(
                               Icons.verified_rounded,
-                              color: AppColors.primaryLight,
+                              color: AppColors.primary,
                               size: 14,
                             ),
                             const SizedBox(width: 6),
@@ -404,7 +398,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                               style: GoogleFonts.inter(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: Colors.white.withOpacity(0.85),
+                                color: AppColors.slate700,
                                 letterSpacing: 0.3,
                               ),
                             ),
@@ -421,7 +415,7 @@ class _SplashScreenState extends State<SplashScreen> with TickerProviderStateMix
                             width: 160,
                             height: 4,
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.08),
+                              color: AppColors.slate200,
                               borderRadius: BorderRadius.circular(2),
                             ),
                             child: Align(

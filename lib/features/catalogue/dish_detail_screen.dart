@@ -1,14 +1,12 @@
 import 'package:flutter/material.dart';
 import '../../core/auth/session_manager.dart';
-import '../../core/config/app_config.dart';
 import '../../core/routing/app_routes.dart';
 import '../../core/theme/app_colors.dart';
-import '../../shared/models/dish_model.dart';
-import '../../shared/widgets/ebic_button.dart';
-import '../../shared/widgets/ebic_dish_image.dart';
-import '../../shared/widgets/dish_video_modal.dart';
-import 'cart_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../shared/models/dish_model.dart';
+import '../../shared/widgets/dish_video_modal.dart';
+import '../../shared/widgets/ebic_dish_image.dart';
+import 'cart_service.dart';
 
 class DishDetailScreen extends StatefulWidget {
   final DishModel dish;
@@ -39,10 +37,16 @@ class DishDetailScreen extends StatefulWidget {
 }
 
 class _DishDetailScreenState extends State<DishDetailScreen> {
+  static const Color _brandPurple = Color(0xFF635BFF);
+  static const Color _cyanAccent = Color(0xFF06B6D4);
+  static const Color _orangeAccent = Color(0xFFF97316);
+
   int _servings = 1;
   int _currentImageIndex = 0;
-  final PageController _pageController = PageController();
+  late final PageController _pageController;
   final Set<String> _checkedIngredients = {};
+  bool _ingredientsExpanded = true;
+
   // Portions already in the cart for this member, 0 when the dish isn't there.
   int _servingsInCart = 0;
 
@@ -54,6 +58,7 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _pageController = PageController(viewportFraction: 0.72);
     _servings = widget.dish.defaultServings > 0 ? widget.dish.defaultServings : 1;
     if (!widget.bookable) {
       final fixed = widget.fixedServings;
@@ -88,72 +93,102 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
     });
   }
 
+  void _setServings(int value) {
+    if (!widget.bookable) return;
+    final clamped = value.clamp(1, 20);
+    if (clamped == _servings) return;
+    setState(() => _servings = clamped);
+  }
+
+  void _handleAddMeals() {
+    final dish = widget.dish;
+    if (!SessionManager().isAuthenticated) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please sign in to add dishes to your chef booking.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.pushNamed(context, AppRoutes.login);
+      return;
+    }
+    final updating = _servingsInCart > 0;
+    if (updating) {
+      CartService().updateServings(dish.id, _servings, memberId: _memberId);
+    } else {
+      CartService().addDishForMember(
+        dish,
+        _memberId,
+        _memberName,
+        servings: _servings,
+        replace: true,
+      );
+    }
+    Navigator.pop(context);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          '${updating ? "Updated" : "Added"} ${dish.name} ($_servings ${_servings == 1 ? "portion" : "portions"}) ${updating ? "in" : "to"} booking.',
+        ),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dish = widget.dish;
     final isDark = context.isDark;
     final totalCookTime =
         dish.baseCookTimeMin + (_servings - 1) * dish.perServingIncMin;
-
     final allImages = dish.allImages;
 
     return Scaffold(
-      backgroundColor: isDark ? AppColors.slate950 : const Color(0xFFF8FAFC),
+      backgroundColor: isDark ? AppColors.slate950 : Colors.white,
       appBar: AppBar(
         elevation: 0,
-        backgroundColor: isDark ? AppColors.slate900 : Colors.white,
+        backgroundColor: isDark ? AppColors.slate950 : Colors.white,
         foregroundColor: isDark ? Colors.white : AppColors.slate900,
+        centerTitle: true,
         title: Text(
-          dish.name,
-          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+          dish.cuisine ?? dish.name,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            icon: const Icon(Icons.share_outlined, size: 20),
-            tooltip: 'Share Dish',
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Sharing ${dish.name} recipe link...'),
-                  behavior: SnackBarBehavior.floating,
-                ),
-              );
-            },
-          ),
+          if (dish.videoUrl != null && dish.videoUrl!.isNotEmpty)
+            IconButton(
+              tooltip: 'Watch recipe video',
+              icon: const Icon(Icons.play_circle_outline_rounded),
+              onPressed: _openVideo,
+            ),
         ],
       ),
       body: SafeArea(
-        child: Column(
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        child: SingleChildScrollView(
+          physics: const BouncingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 28),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              // 1. Hero Plate / Dish Carousel
+              _buildHeroShowcase(allImages, isDark),
+              const SizedBox(height: 12),
+
+              // 2. Centered Title & Description
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. Gallery Carousel Showcase & Video Button
-                    _buildImageGallery(allImages, totalCookTime, isDark),
-                    const SizedBox(height: 14),
-
-                    // 2. Video Preview Banner CTA
-                    _buildVideoCtaBanner(isDark),
-                    const SizedBox(height: 14),
-
-                    // 3. Category, Cuisine, Diet & Health Badges
-                    _buildDietaryPills(isDark),
-                    const SizedBox(height: 12),
-
-                    // 4. Dish Title & Description
                     Text(
                       dish.name,
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w800,
+                        letterSpacing: -0.4,
                         color: isDark ? Colors.white : AppColors.slate900,
-                        letterSpacing: -0.3,
                       ),
                     ),
                     if (dish.description != null &&
@@ -161,412 +196,515 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
                       const SizedBox(height: 6),
                       Text(
                         dish.description!,
+                        textAlign: TextAlign.center,
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
-                          color: isDark
-                              ? AppColors.slate400
-                              : AppColors.slate600,
-                          height: 1.45,
+                          fontSize: 13,
+                          height: 1.4,
+                          color: isDark ? AppColors.slate400 : AppColors.slate500,
                         ),
                       ),
                     ],
-                    const SizedBox(height: 16),
-
-                    // 5. Portions Calculator & Live Scaler Control
-                    _buildPortionCalculatorCard(isDark, totalCookTime),
-                    const SizedBox(height: 16),
-
-                    // 6. Nutritional Profile Card (with Portion Scaling)
-                    if (dish.nutrition != null) ...[
-                      _buildNutritionalProfile(isDark),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // 7. Allergens Advisory (if any)
-                    if (dish.allergens.isNotEmpty) ...[
-                      _buildAllergenBanner(),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // 8. Pantry Ingredients Required (Interactive Checklist)
-                    if (dish.ingredients.isNotEmpty) ...[
-                      _buildIngredientsChecklist(isDark),
-                      const SizedBox(height: 16),
-                    ],
-
-                    // 9. Live Cooking In-Kitchen Hygiene Assurance
-                    _buildHygieneAssuranceBanner(isDark),
-                    const SizedBox(height: 24),
                   ],
                 ),
               ),
-            ),
+              const SizedBox(height: 16),
 
-            // 11. Bottom Servings & Add Action Bar
-            if (widget.bookable) _buildBottomActionBar(dish, isDark),
-          ],
+              // 3. Centered (-  [Bowl]  +) Stepper
+              _buildCenteredStepper(isDark),
+              const SizedBox(height: 18),
+
+              // 4. 3 Colorful Stat Pills (Time, Level, Calories)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: _buildThreeStatPills(totalCookTime),
+              ),
+              const SizedBox(height: 18),
+
+              // 5. Choose Portion Row (1 Person / 2 People / 3 People)
+              if (widget.bookable) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildChoosePortionRow(isDark),
+                ),
+                const SizedBox(height: 18),
+              ],
+
+              // 6. Macro Breakdown Row (CARBS / Protein / Fat)
+              if (dish.nutrition != null) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildMacroBreakdownRow(isDark),
+                ),
+                const SizedBox(height: 18),
+              ],
+
+              // 7. Primary "+ Add Meals" Purple Pill CTA
+              if (widget.bookable) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: ElevatedButton(
+                      onPressed: _handleAddMeals,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _brandPurple,
+                        foregroundColor: Colors.white,
+                        elevation: 0,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(26),
+                        ),
+                      ),
+                      child: Text(
+                        !SessionManager().isAuthenticated
+                            ? 'Sign in to Add Meals'
+                            : _servingsInCart > 0
+                                ? 'Update Meals ($_servings)'
+                                : '+ Add Meals',
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+              ],
+
+              // 8. Family Combos Card
+              if (widget.bookable) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildFamilyCombosCard(isDark),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // 9. Allergen Advisory (if any)
+              if (dish.allergens.isNotEmpty) ...[
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildAllergenBanner(isDark),
+                ),
+                const SizedBox(height: 14),
+              ],
+
+              // 10. Ingredients Card
+              if (dish.ingredients.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: _buildIngredientsCard(isDark),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // 1. Gallery Carousel
-  Widget _buildImageGallery(List<String> images, int totalCookTime, bool isDark) {
-    if (images.isEmpty) {
-      return EBICDishImage(
-        imageUrl: widget.dish.imageUrl,
-        width: double.infinity,
-        height: 240,
-        borderRadius: 20,
-        isVegetarian: widget.dish.isVegetarian,
-        showVegIndicator: true,
-        fit: BoxFit.cover,
+  Widget _buildHeroShowcase(List<String> images, bool isDark) {
+    final displayImages = images.isNotEmpty
+        ? images
+        : [if (widget.dish.imageUrl != null) widget.dish.imageUrl!];
+
+    if (displayImages.length <= 1) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 6),
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Container(
+              height: 196,
+              width: 240,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: isDark ? 0.35 : 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 10),
+                  ),
+                ],
+              ),
+              child: ClipOval(
+                child: EBICDishImage(
+                  imageUrl: displayImages.isNotEmpty ? displayImages.first : null,
+                  width: 240,
+                  height: 196,
+                  borderRadius: 999,
+                  isVegetarian: widget.dish.isVegetarian,
+                  showVegIndicator: true,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
     }
 
-    return Column(
+    return SizedBox(
+      height: 196,
+      child: PageView.builder(
+        controller: _pageController,
+        itemCount: displayImages.length,
+        onPageChanged: (i) => setState(() => _currentImageIndex = i),
+        itemBuilder: (context, idx) {
+          final isCurrent = idx == _currentImageIndex;
+          return AnimatedScale(
+            scale: isCurrent ? 1.0 : 0.82,
+            duration: const Duration(milliseconds: 220),
+            child: Center(
+              child: Container(
+                width: 220,
+                height: 180,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(24),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.1),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: EBICDishImage(
+                  imageUrl: displayImages[idx],
+                  width: 220,
+                  height: 180,
+                  borderRadius: 24,
+                  isVegetarian: widget.dish.isVegetarian,
+                  showVegIndicator: idx == 0,
+                  fit: BoxFit.cover,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCenteredStepper(bool isDark) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        ClipRRect(
-          borderRadius: BorderRadius.circular(20),
-          child: Stack(
-            children: [
-              SizedBox(
-                height: 240,
-                width: double.infinity,
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: images.length,
-                  onPageChanged: (i) => setState(() => _currentImageIndex = i),
-                  itemBuilder: (context, idx) {
-                    return EBICDishImage(
-                      imageUrl: images[idx],
-                      width: double.infinity,
-                      height: 240,
-                      borderRadius: 0,
-                      isVegetarian: widget.dish.isVegetarian,
-                      showVegIndicator: idx == 0,
-                      fit: BoxFit.cover,
-                    );
-                  },
-                ),
-              ),
-
-              // Gradient Overlay at bottom
-              Positioned(
-                bottom: 0,
-                left: 0,
-                right: 0,
-                child: Container(
-                  height: 60,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Colors.black.withOpacity(0.6),
-                        Colors.transparent,
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-
-              // Floating Cook Time Badge
-              Positioned(
-                bottom: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.75),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white24, width: 0.5),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.timer_outlined, size: 14, color: Colors.white),
-                      const SizedBox(width: 4),
-                      Text(
-                        '~$totalCookTime mins cook time',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-
-              // Gallery Counter (e.g. 1/3)
-              if (images.length > 1)
-                Positioned(
-                  top: 12,
-                  right: 12,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.black.withOpacity(0.65),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      '${_currentImageIndex + 1}/${images.length}',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 11,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-
-              // Veg/Non-Veg Icon Top Left
-              Positioned(
-                top: 12,
-                left: 12,
-                child: Container(
-                  padding: const EdgeInsets.all(4),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    shape: BoxShape.circle,
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withOpacity(0.15),
-                        blurRadius: 6,
-                      ),
-                    ],
-                  ),
-                  child: Icon(
-                    Icons.circle,
-                    size: 14,
-                    color: widget.dish.isVegetarian
-                        ? const Color(0xFF16A34A)
-                        : const Color(0xFFDC2626),
-                  ),
+        if (widget.bookable)
+          _buildCircleStepButton(
+            icon: Icons.remove_rounded,
+            enabled: _servings > 1,
+            isDark: isDark,
+            onTap: () => _setServings(_servings - 1),
+          ),
+        const SizedBox(width: 18),
+        Column(
+          children: [
+            const Icon(
+              Icons.ramen_dining_rounded,
+              size: 28,
+              color: _brandPurple,
+            ),
+            if (!widget.bookable) ...[
+              const SizedBox(height: 4),
+              Text(
+                '$_servings ${_servings == 1 ? 'Portion' : 'Portions'}',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : AppColors.slate800,
                 ),
               ),
             ],
+          ],
+        ),
+        const SizedBox(width: 18),
+        if (widget.bookable)
+          _buildCircleStepButton(
+            icon: Icons.add_rounded,
+            enabled: _servings < 20,
+            isDark: isDark,
+            onTap: () => _setServings(_servings + 1),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildCircleStepButton({
+    required IconData icon,
+    required bool enabled,
+    required bool isDark,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 40,
+          height: 36,
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.slate900 : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: isDark ? AppColors.slate700 : AppColors.slate200,
+            ),
+          ),
+          child: Icon(
+            icon,
+            size: 18,
+            color: enabled
+                ? _brandPurple
+                : (isDark ? AppColors.slate600 : AppColors.slate300),
           ),
         ),
+      ),
+    );
+  }
 
-        // Thumbnail Row if more than 1 image
-        if (images.length > 1) ...[
-          const SizedBox(height: 8),
-          SizedBox(
-            height: 52,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              itemCount: images.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 8),
-              itemBuilder: (context, idx) {
-                final isSelected = _currentImageIndex == idx;
-                return GestureDetector(
-                  onTap: () {
-                    _pageController.animateToPage(
-                      idx,
-                      duration: const Duration(milliseconds: 300),
-                      curve: Curves.easeInOut,
-                    );
-                  },
-                  child: Container(
-                    width: 52,
-                    height: 52,
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: isSelected ? AppColors.primary : Colors.transparent,
-                        width: 2,
+  Widget _buildThreeStatPills(int totalCookTime) {
+    final calories = widget.dish.nutrition != null
+        ? (widget.dish.nutrition!.calories * _servings).toInt()
+        : null;
+    final levelText = widget.dish.isQuickPrep ? 'Easy Level' : 'Medium Level';
+
+    return Row(
+      children: [
+        Expanded(
+          child: _buildStatPill(
+            color: _brandPurple,
+            icon: Icons.schedule_rounded,
+            label: '$totalCookTime Min',
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _buildStatPill(
+            color: _cyanAccent,
+            icon: Icons.bar_chart_rounded,
+            label: levelText,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _buildStatPill(
+            color: _orangeAccent,
+            icon: Icons.local_fire_department_rounded,
+            label: calories != null ? '$calories Cal' : 'Fresh Prep',
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStatPill({
+    required Color color,
+    required IconData icon,
+    required String label,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 22,
+            height: 22,
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 14, color: color),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildChoosePortionRow(bool isDark) {
+    final options = [
+      (1, '1 Person'),
+      (2, '2 People'),
+      (3, '3 People'),
+    ];
+    return Row(
+      children: [
+        Text(
+          'Choose Portion',
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w700,
+            color: isDark ? Colors.white : AppColors.slate900,
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: options.map((opt) {
+                final selected = _servings == opt.$1;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: GestureDetector(
+                    onTap: () => _setServings(opt.$1),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 6,
                       ),
-                    ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: Image.network(
-                        AppConfig.resolveMediaUrl(images[idx]) ?? images[idx],
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, __, ___) => Container(
-                          color: AppColors.slate200,
-                          child: const Icon(Icons.restaurant, size: 18),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? _brandPurple
+                            : (isDark ? AppColors.slate800 : AppColors.slate100),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        opt.$2,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: selected
+                              ? Colors.white
+                              : (isDark ? AppColors.slate300 : AppColors.slate700),
                         ),
                       ),
                     ),
                   ),
                 );
-              },
+              }).toList(),
             ),
           ),
-        ],
+        ),
       ],
     );
   }
 
-  // 2. Video Preview Banner
-  Widget _buildVideoCtaBanner(bool isDark) {
-    return InkWell(
-      onTap: _openVideo,
-      borderRadius: BorderRadius.circular(14),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            colors: [Color(0xFF0F172A), Color(0xFF1E293B)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(14),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withOpacity(0.08),
-              blurRadius: 10,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: const BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: const [
-                  Text(
-                    'Watch Chef Preparation Video',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                  SizedBox(height: 2),
-                  Text(
-                    'See how our certified chef prepares and presents this dish',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 14),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget _buildMacroBreakdownRow(bool isDark) {
+    final n = widget.dish.nutrition!;
+    final carbsG = (n.carbsG * _servings).round();
+    final proteinG = (n.proteinG * _servings).round();
+    final fatG = (n.fatG * _servings).round();
+    final totalMacros = carbsG + proteinG + fatG;
 
-  // 3. Dietary Pills (Modern Pill Tag Design)
-  Widget _buildDietaryPills(bool isDark) {
-    final dish = widget.dish;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 6,
+    int pct(int g) => totalMacros > 0 ? ((g / totalMacros) * 100).round() : 0;
+
+    return Row(
       children: [
-        _buildSleekTag(
-          label: dish.isVegetarian ? 'Vegetarian' : 'Non-Veg',
-          icon: dish.isVegetarian ? Icons.eco_rounded : Icons.restaurant_rounded,
-          bgColor: dish.isVegetarian ? const Color(0xFFECFDF5) : const Color(0xFFFFF1F2),
-          borderColor: dish.isVegetarian ? const Color(0xFFA7F3D0) : const Color(0xFFFECDD3),
-          textColor: dish.isVegetarian ? const Color(0xFF047857) : const Color(0xFF9F1239),
-          iconColor: dish.isVegetarian ? const Color(0xFF10B981) : const Color(0xFFE11D48),
-        ),
-        if (dish.cuisine != null)
-          _buildSleekTag(
-            label: dish.cuisine!,
-            icon: Icons.public_rounded,
-            bgColor: isDark ? AppColors.slate800 : const Color(0xFFF1F5F9),
-            borderColor: isDark ? AppColors.slate700 : const Color(0xFFE2E8F0),
-            textColor: isDark ? AppColors.slate200 : AppColors.slate700,
-            iconColor: isDark ? AppColors.slate400 : AppColors.slate500,
+        Expanded(
+          child: _buildMacroBarItem(
+            label: 'CARBS',
+            percent: pct(carbsG),
+            grams: carbsG,
+            color: _cyanAccent,
+            isDark: isDark,
           ),
-        _buildSleekTag(
-          label: dish.category.replaceAll('_', ' '),
-          icon: Icons.local_fire_department_rounded,
-          bgColor: const Color(0xFFFFFBEB),
-          borderColor: const Color(0xFFFDE68A),
-          textColor: const Color(0xFF92400E),
-          iconColor: const Color(0xFFF59E0B),
         ),
-        ...dish.dietaryTags.map((tag) {
-          final t = tag.toUpperCase();
-          if (t.contains('PROTEIN')) {
-            return _buildSleekTag(
-              label: tag,
-              icon: Icons.fitness_center_rounded,
-              bgColor: const Color(0xFFEFF6FF),
-              borderColor: const Color(0xFFBFDBFE),
-              textColor: const Color(0xFF1D4ED8),
-              iconColor: const Color(0xFF3B82F6),
-            );
-          } else if (t.contains('CARB') || t.contains('KETO')) {
-            return _buildSleekTag(
-              label: tag,
-              icon: Icons.bolt_rounded,
-              bgColor: const Color(0xFFF5F3FF),
-              borderColor: const Color(0xFFDDD6FE),
-              textColor: const Color(0xFF6D28D9),
-              iconColor: const Color(0xFF8B5CF6),
-            );
-          } else if (t.contains('GLUTEN') || t.contains('DAIRY') || t.contains('VEGAN')) {
-            return _buildSleekTag(
-              label: tag,
-              icon: Icons.health_and_safety_rounded,
-              bgColor: const Color(0xFFF0FDFA),
-              borderColor: const Color(0xFF99F6E4),
-              textColor: const Color(0xFF0F766E),
-              iconColor: const Color(0xFF14B8A6),
-            );
-          }
-          return _buildSleekTag(
-            label: tag,
-            icon: Icons.check_circle_outline_rounded,
-            bgColor: isDark ? AppColors.slate800 : const Color(0xFFF8FAFC),
-            borderColor: isDark ? AppColors.slate700 : const Color(0xFFE2E8F0),
-            textColor: isDark ? AppColors.slate300 : AppColors.slate600,
-            iconColor: isDark ? AppColors.slate400 : AppColors.slate500,
-          );
-        }),
+        Container(
+          width: 1,
+          height: 30,
+          color: isDark ? AppColors.slate800 : AppColors.slate200,
+        ),
+        Expanded(
+          child: _buildMacroBarItem(
+            label: 'Protein',
+            percent: pct(proteinG),
+            grams: proteinG,
+            color: _orangeAccent,
+            isDark: isDark,
+          ),
+        ),
+        Container(
+          width: 1,
+          height: 30,
+          color: isDark ? AppColors.slate800 : AppColors.slate200,
+        ),
+        Expanded(
+          child: _buildMacroBarItem(
+            label: 'Fat',
+            percent: pct(fatG),
+            grams: fatG,
+            color: _brandPurple,
+            isDark: isDark,
+          ),
+        ),
       ],
     );
   }
 
-  Widget _buildSleekTag({
+  Widget _buildMacroBarItem({
     required String label,
-    required IconData icon,
-    required Color bgColor,
-    required Color borderColor,
-    required Color textColor,
-    required Color iconColor,
+    required int percent,
+    required int grams,
+    required Color color,
+    required bool isDark,
   }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
-      decoration: BoxDecoration(
-        color: bgColor,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: borderColor, width: 1),
-      ),
+    final fillRatio = (percent / 100).clamp(0.12, 1.0);
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
-        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 12, color: iconColor),
-          const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              color: textColor,
-              letterSpacing: 0.2,
+          Container(
+            width: 8,
+            height: 32,
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.slate800 : AppColors.slate200,
+              borderRadius: BorderRadius.circular(4),
+            ),
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(
+              heightFactor: fillRatio,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : AppColors.slate900,
+                  ),
+                ),
+                Text(
+                  '$percent% (${grams}g)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: color,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -574,329 +712,181 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
     );
   }
 
-  // 5. Portions Calculator Card
-  Widget _buildPortionCalculatorCard(bool isDark, int totalCookTime) {
+  Widget _buildFamilyCombosCard(bool isDark) {
+    final combos = [
+      (2, 'For 2 People', '2 Meals'),
+      (3, 'For 3 People', '3 Meals'),
+      (4, 'For 4 People', '4 Meals'),
+    ];
+
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.slate900 : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: isDark ? AppColors.slate800 : AppColors.slate200),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.02),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: isDark ? AppColors.slate900 : const Color(0xFFF8FAFC),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? AppColors.slate800 : AppColors.slate200,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
+              const Icon(Icons.groups_rounded, size: 18, color: _brandPurple),
+              const SizedBox(width: 8),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Portion Scaling',
+                      'Family Combos',
                       style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.bold,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
                         color: isDark ? Colors.white : AppColors.slate900,
                       ),
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      'Ingredients scale dynamically with portions',
+                      'Perfectly balanced meals for your family',
                       style: TextStyle(
                         fontSize: 11,
                         color: isDark ? AppColors.slate400 : AppColors.slate500,
                       ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 8),
-              if (!widget.bookable)
-                Text(
-                  '$_servings ${_servings == 1 ? "Portion" : "Portions"}',
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
-                  ),
-                )
-              else
-              // Interactive Stepper
-              Container(
-                decoration: BoxDecoration(
-                  color: AppColors.primarySubtle,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: AppColors.primary.withOpacity(0.3)),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                style: TextButton.styleFrom(
+                  foregroundColor: _brandPurple,
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        if (_servings > 1) setState(() => _servings--);
-                      },
-                      borderRadius: const BorderRadius.horizontal(left: Radius.circular(9)),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.remove, size: 16, color: AppColors.primaryDark),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        '$_servings ${_servings == 1 ? "Portion" : "Portions"}',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primaryDark,
-                        ),
-                      ),
-                    ),
-                    InkWell(
-                      onTap: () {
-                        if (_servings < 12) setState(() => _servings++);
-                      },
-                      borderRadius: const BorderRadius.horizontal(right: Radius.circular(9)),
-                      child: Container(
-                        width: 32,
-                        height: 32,
-                        alignment: Alignment.center,
-                        child: const Icon(Icons.add, size: 16, color: AppColors.primaryDark),
-                      ),
-                    ),
-                  ],
+                child: const Text(
+                  'View All →',
+                  style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.slate800.withOpacity(0.5) : AppColors.slate50,
-              borderRadius: BorderRadius.circular(8),
-            ),
-            child: Row(
-              children: [
-                const Icon(Icons.info_outline_rounded, size: 14, color: AppColors.slate500),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    'For $_servings ${_servings == 1 ? "person" : "people"}: ~$totalCookTime mins live cooking required.',
-                    style: const TextStyle(fontSize: 11, color: AppColors.slate600),
+          const SizedBox(height: 12),
+          Row(
+            children: combos.map((combo) {
+              final selected = _servings == combo.$1;
+              return Expanded(
+                child: Padding(
+                  padding: EdgeInsets.only(right: combo.$1 == 4 ? 0 : 8),
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.slate800 : Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: selected
+                            ? _brandPurple
+                            : (isDark ? AppColors.slate700 : AppColors.slate200),
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: List.generate(
+                            combo.$1 > 3 ? 3 : combo.$1,
+                            (_) => Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 1),
+                              child: Icon(
+                                Icons.rice_bowl_rounded,
+                                size: 16,
+                                color: selected ? _brandPurple : _orangeAccent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          combo.$2,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : AppColors.slate900,
+                          ),
+                        ),
+                        Text(
+                          combo.$3,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: isDark ? AppColors.slate400 : AppColors.slate500,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: () => _setServings(combo.$1),
+                            style: OutlinedButton.styleFrom(
+                              backgroundColor: selected ? _brandPurple : null,
+                              foregroundColor: selected ? Colors.white : _brandPurple,
+                              side: BorderSide(
+                                color: selected
+                                    ? _brandPurple
+                                    : (isDark
+                                        ? AppColors.slate600
+                                        : AppColors.slate300),
+                              ),
+                              padding: const EdgeInsets.symmetric(vertical: 4),
+                              minimumSize: Size.zero,
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              shape: const StadiumBorder(),
+                            ),
+                            child: Text(
+                              selected ? 'Selected' : 'Select',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ],
-            ),
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
 
-  // 6. Nutritional Profile Card
-  Widget _buildNutritionalProfile(bool isDark) {
-    final n = widget.dish.nutrition!;
-    final totalCalories = (n.calories * _servings).toInt();
-    final totalProtein = (n.proteinG * _servings).toInt();
-    final totalCarbs = (n.carbsG * _servings).toInt();
-    final totalFat = (n.fatG * _servings).toInt();
-    final totalFiber = (n.fiberG * _servings).toInt();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Nutritional Profile',
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-                color: isDark ? Colors.white : AppColors.slate900,
-              ),
-            ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.primarySubtle,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                _servings > 1 ? 'Total for $_servings Portions' : 'Per 1 Portion',
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  color: AppColors.primaryDark,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            _buildMacroTile(
-              'Calories',
-              '$totalCalories',
-              'kcal',
-              const Color(0xFFF97316),
-              Icons.local_fire_department_rounded,
-              isDark,
-            ),
-            const SizedBox(width: 8),
-            _buildMacroTile(
-              'Protein',
-              '$totalProtein',
-              'g',
-              const Color(0xFF3B82F6),
-              Icons.fitness_center_rounded,
-              isDark,
-            ),
-            const SizedBox(width: 8),
-            _buildMacroTile(
-              'Carbs',
-              '$totalCarbs',
-              'g',
-              const Color(0xFF10B981),
-              Icons.bolt_rounded,
-              isDark,
-            ),
-            const SizedBox(width: 8),
-            _buildMacroTile(
-              'Fat',
-              '$totalFat',
-              'g',
-              const Color(0xFFEC4899),
-              Icons.water_drop_rounded,
-              isDark,
-            ),
-          ],
-        ),
-        if (totalFiber > 0) ...[
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.slate900 : Colors.white,
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: isDark ? AppColors.slate800 : AppColors.slate200),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Dietary Fiber',
-                  style: TextStyle(fontSize: 11.5, color: AppColors.slate600),
-                ),
-                Text(
-                  '$totalFiber g',
-                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  Widget _buildMacroTile(
-    String label,
-    String value,
-    String unit,
-    Color color,
-    IconData icon,
-    bool isDark,
-  ) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
-        decoration: BoxDecoration(
-          color: color.withOpacity(isDark ? 0.15 : 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: color.withOpacity(0.25)),
-        ),
-        child: Column(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(height: 4),
-            Text(
-              value,
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 16,
-                color: isDark ? Colors.white : color,
-              ),
-            ),
-            Text(
-              unit,
-              style: TextStyle(
-                fontSize: 10,
-                color: color,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 10.5,
-                color: isDark ? AppColors.slate400 : AppColors.slate600,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // 7. Allergen Warning Banner
-  Widget _buildAllergenBanner() {
+  Widget _buildAllergenBanner(bool isDark) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFBEB),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFDE68A)),
+        color: isDark ? const Color(0xFF2B1B1B) : const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: isDark ? const Color(0xFF7F1D1D) : const Color(0xFFFECACA),
+        ),
       ),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.warning_amber_rounded, color: Color(0xFFD97706), size: 18),
+          const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
           const SizedBox(width: 8),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Allergen Advisory',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: Color(0xFF92400E),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Contains: ${widget.dish.allergens.join(", ")}',
-                  style: const TextStyle(fontSize: 11.5, color: Color(0xFFB45309)),
-                ),
-              ],
+            child: Text(
+              'Allergens: ${widget.dish.allergens.join(', ')}',
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: isDark ? const Color(0xFFFCA5A5) : const Color(0xFF991B1B),
+              ),
             ),
           ),
         ],
@@ -904,305 +894,161 @@ class _DishDetailScreenState extends State<DishDetailScreen> {
     );
   }
 
-  // 8. Pantry Ingredients Checklist
-  Widget _buildIngredientsChecklist(bool isDark) {
+  Widget _buildIngredientsCard(bool isDark) {
     final ingredients = widget.dish.ingredients;
-    final readyCount = _checkedIngredients.length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Pantry Checklist (${ingredients.length} items)',
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.slate900 : const Color(0xFFFFF7ED),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: isDark ? AppColors.slate800 : const Color(0xFFFED7AA),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: () => setState(() => _ingredientsExpanded = !_ingredientsExpanded),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.soup_kitchen_rounded,
+                  size: 18,
+                  color: _orangeAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Ingredients (${ingredients.length})',
                     style: TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w800,
                       color: isDark ? Colors.white : AppColors.slate900,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Tick off ingredients you have in your kitchen',
-                    style: TextStyle(
-                      fontSize: 11.5,
-                      color: isDark ? AppColors.slate400 : AppColors.slate500,
+                ),
+                Icon(
+                  _ingredientsExpanded
+                      ? Icons.keyboard_arrow_up_rounded
+                      : Icons.keyboard_arrow_down_rounded,
+                  color: isDark ? AppColors.slate400 : AppColors.slate600,
+                ),
+              ],
+            ),
+          ),
+          if (_ingredientsExpanded) ...[
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 108,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: ingredients.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, idx) {
+                  final ing = ingredients[idx];
+                  final scaledQty = ing.scalingType == 'FIXED'
+                      ? ing.quantity
+                      : ing.quantity * _servings;
+                  final qtyText = scaledQty == scaledQty.roundToDouble()
+                      ? '${scaledQty.toInt()}${ing.unit}'
+                      : '${scaledQty.toStringAsFixed(1)}${ing.unit}';
+                  final checked = _checkedIngredients.contains(ing.ingredientId);
+
+                  return GestureDetector(
+                    onTap: () => _toggleIngredientChecked(ing.ingredientId),
+                    child: Container(
+                      width: 84,
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: isDark ? AppColors.slate800 : Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: checked
+                              ? _brandPurple
+                              : (isDark ? AppColors.slate700 : AppColors.slate200),
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (ing.imageUrl != null && ing.imageUrl!.isNotEmpty)
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(10),
+                              child: Image.network(
+                                ing.imageUrl!,
+                                width: 38,
+                                height: 38,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => const Icon(
+                                  Icons.eco_rounded,
+                                  size: 28,
+                                  color: Color(0xFF16A34A),
+                                ),
+                              ),
+                            )
+                          else
+                            const Icon(
+                              Icons.eco_rounded,
+                              size: 28,
+                              color: Color(0xFF16A34A),
+                            ),
+                          const SizedBox(height: 6),
+                          Text(
+                            ing.name,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              height: 1.15,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : AppColors.slate800,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '($qtyText)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 10,
+                              color: isDark ? AppColors.slate400 : AppColors.slate500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 10),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              decoration: BoxDecoration(
+                color: _brandPurple.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.info_rounded, size: 16, color: _brandPurple),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Fresh, wholesome ingredients for a healthy meal.',
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: isDark ? AppColors.slate300 : AppColors.slate700,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: readyCount == ingredients.length
-                    ? AppColors.successLight
-                    : AppColors.primarySubtle,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                '$readyCount/${ingredients.length} Ready',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: readyCount == ingredients.length
-                      ? AppColors.successDark
-                      : AppColors.primaryDark,
-                ),
-              ),
-            ),
           ],
-        ),
-        const SizedBox(height: 10),
-        Container(
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.slate900 : Colors.white,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: isDark ? AppColors.slate800 : AppColors.slate200),
-          ),
-          child: ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: ingredients.length,
-            separatorBuilder: (_, __) => Divider(
-              height: 1,
-              color: isDark ? AppColors.slate800 : AppColors.slate100,
-            ),
-            itemBuilder: (context, index) {
-              final ing = ingredients[index];
-              final isLinear = ing.scalingType == 'LINEAR';
-              final scaledQty = isLinear ? (ing.quantity * _servings) : ing.quantity;
-              final displayQty = scaledQty % 1 == 0
-                  ? scaledQty.toInt().toString()
-                  : scaledQty.toStringAsFixed(1);
-              final isChecked = _checkedIngredients.contains(ing.ingredientId);
-
-              return InkWell(
-                onTap: () => _toggleIngredientChecked(ing.ingredientId),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  child: Row(
-                    children: [
-                      Icon(
-                        isChecked
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 20,
-                        color: isChecked ? AppColors.primary : AppColors.slate400,
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              ing.name,
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                decoration: isChecked ? TextDecoration.lineThrough : null,
-                                color: isChecked
-                                    ? AppColors.slate400
-                                    : (isDark ? Colors.white : AppColors.slate800),
-                              ),
-                            ),
-                            const SizedBox(height: 1),
-                            Text(
-                              isLinear
-                                  ? 'Scales with portions'
-                                  : 'Fixed spice / condiment',
-                              style: const TextStyle(
-                                fontSize: 10,
-                                color: AppColors.slate400,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Text(
-                        '$displayQty ${ing.unit}',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.bold,
-                          color: isDark ? AppColors.slate300 : AppColors.slate700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-
-
-  // 10. Live Cooking In-Kitchen Hygiene Assurance
-  Widget _buildHygieneAssuranceBanner(bool isDark) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark ? const Color(0xFF06281E) : const Color(0xFFF0FDF4),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: isDark
-              ? const Color(0xFF047857).withOpacity(0.4)
-              : const Color(0xFFBBF7D0),
-        ),
-      ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(8),
-            decoration: BoxDecoration(
-              color: AppColors.primary.withOpacity(0.14),
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.soup_kitchen_rounded,
-              color: AppColors.primary,
-              size: 18,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Live In-Kitchen Preparation',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.bold,
-                    color: isDark ? Colors.white : const Color(0xFF166534),
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Prepared fresh in your utensils by a certified chef. Utensils and kitchen sanitized after cooking.',
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: isDark ? AppColors.slate400 : const Color(0xFF15803D),
-                    height: 1.3,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // 11. Bottom Servings & Add Action Bar
-  Widget _buildBottomActionBar(DishModel dish, bool isDark) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.slate900 : Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withOpacity(0.06),
-            blurRadius: 16,
-            offset: const Offset(0, -4),
-          ),
-        ],
-        border: Border(
-          top: BorderSide(
-            color: isDark ? AppColors.slate800 : AppColors.slate200,
-          ),
-        ),
-      ),
-      child: Row(
-        children: [
-          // Portions display
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.slate800 : AppColors.slate50,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isDark ? AppColors.slate700 : AppColors.slate300,
-              ),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  '$_servings',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 16,
-                    color: isDark ? Colors.white : AppColors.slate900,
-                  ),
-                ),
-                Text(
-                  _servings == 1 ? 'Portion' : 'Portions',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: isDark ? AppColors.slate400 : AppColors.slate600,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 12),
-
-          // Add to Booking Button
-          Expanded(
-            child: EbicButton(
-              label: !SessionManager().isAuthenticated
-                  ? 'Sign in to Add'
-                  : _servingsInCart > 0
-                      ? 'Update Chef Booking'
-                      : 'Add to Chef Booking',
-              icon: SessionManager().isAuthenticated
-                  ? Icons.add_rounded
-                  : Icons.login_rounded,
-              onPressed: () {
-                if (!SessionManager().isAuthenticated) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Please sign in to add dishes to your chef booking.',
-                      ),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
-                  Navigator.pushNamed(context, AppRoutes.login);
-                  return;
-                }
-                final updating = _servingsInCart > 0;
-                if (updating) {
-                  CartService().updateServings(dish.id, _servings, memberId: _memberId);
-                } else {
-                  CartService().addDishForMember(dish, _memberId, _memberName, servings: _servings);
-                }
-                Navigator.pop(context);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      '${updating ? "Updated" : "Added"} ${dish.name} ($_servings ${_servings == 1 ? "portion" : "portions"}) ${updating ? "in" : "to"} booking.',
-                    ),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                );
-              },
-            ),
-          ),
         ],
       ),
     );

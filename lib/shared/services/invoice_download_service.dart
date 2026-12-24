@@ -29,13 +29,30 @@ class InvoiceDownloadService {
     }
 
     try {
-      final dir = await getTemporaryDirectory();
+      Directory? dir;
+      try {
+        dir = await getDownloadsDirectory();
+      } catch (_) {
+        dir = null;
+      }
+      dir ??= await getApplicationDocumentsDirectory();
       final file = File('${dir.path}/$fileName');
       await file.writeAsBytes(result.bytes!, flush: true);
 
-      await Share.shareXFiles(
-        [XFile(file.path, mimeType: 'application/pdf', name: fileName)],
-        text: 'EBIC Invoice',
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Invoice saved: $fileName'),
+          duration: const Duration(seconds: 4),
+          action: SnackBarAction(
+            label: 'Share',
+            onPressed: () {
+              Share.shareXFiles(
+                [XFile(file.path, mimeType: 'application/pdf', name: fileName)],
+                text: 'EBIC Invoice',
+              );
+            },
+          ),
+        ),
       );
     } catch (_) {
       messenger.showSnackBar(

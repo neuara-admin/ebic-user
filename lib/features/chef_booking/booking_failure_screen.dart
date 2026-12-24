@@ -26,7 +26,7 @@ class BookingFailureScreen extends StatelessWidget {
 
     return WillPopScope(
       onWillPop: () async {
-        Navigator.pushNamedAndRemoveUntil(context, AppRoutes.mainShell, (r) => false);
+        Navigator.pop(context);
         return false;
       },
       child: Scaffold(
@@ -46,9 +46,9 @@ class BookingFailureScreen extends StatelessWidget {
           actions: [
             IconButton(
               icon: Icon(Icons.close_rounded, color: isDark ? Colors.white70 : AppColors.slate700),
-              tooltip: 'Return Home',
+              tooltip: 'Back to Payment Summary',
               onPressed: () {
-                Navigator.pushNamedAndRemoveUntil(context, AppRoutes.mainShell, (r) => false);
+                Navigator.pop(context);
               },
             ),
           ],

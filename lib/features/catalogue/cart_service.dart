@@ -118,10 +118,20 @@ class CartService extends ChangeNotifier {
     return getServingsForMember(mId, dishId);
   }
 
-  void addDishForMember(DishModel dish, String memberId, String memberName, {int servings = 1}) {
+  void addDishForMember(
+    DishModel dish,
+    String memberId,
+    String memberName, {
+    int servings = 1,
+    bool replace = false,
+  }) {
     final key = _itemKey(memberId, dish.id);
     if (_items.containsKey(key)) {
-      _items[key]!.servings += servings;
+      if (replace) {
+        _items[key]!.servings = servings;
+      } else {
+        _items[key]!.servings += servings;
+      }
     } else {
       _items[key] = CartItem(
         dish: dish,
@@ -132,7 +142,13 @@ class CartService extends ChangeNotifier {
     }
     notifyListeners();
 
-    _syncAddItemRemote(dish.id, servings, memberId, memberName);
+    _syncAddItemRemote(
+      dish.id,
+      _items[key]!.servings,
+      memberId,
+      memberName,
+      replace: true,
+    );
   }
 
   void addDish(DishModel dish, {int servings = 1}) {
@@ -359,7 +375,13 @@ class CartService extends ChangeNotifier {
     }
   }
 
-  Future<void> _syncAddItemRemote(String dishId, int servings, String memberId, String memberName) async {
+  Future<void> _syncAddItemRemote(
+    String dishId,
+    int servings,
+    String memberId,
+    String memberName, {
+    bool replace = true,
+  }) async {
     if (!SessionManager().isAuthenticated) return;
     try {
       final res = await ApiClient().post<Map<String, dynamic>>(
@@ -371,6 +393,7 @@ class CartService extends ChangeNotifier {
           'memberId': memberId == 'self' ? null : memberId,
           'memberName': memberName,
           'occasion': occasionCode,
+          'replace': replace,
         },
       );
 

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:intl/intl.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_endpoints.dart';
@@ -1292,15 +1293,19 @@ class _OrderDetailScreenState extends State<OrderDetailScreen> {
                   child: const Icon(Icons.phone_rounded, color: AppColors.primary, size: 18),
                 ),
                 tooltip: 'Call Chef',
-                onPressed: () {
+                onPressed: () async {
                   final phone = order.assignedChef!.phone;
-                  Clipboard.setData(ClipboardData(text: phone));
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text('Chef contact $phone copied!'),
-                      behavior: SnackBarBehavior.floating,
-                    ),
-                  );
+                  final uri = Uri(scheme: 'tel', path: phone);
+                  if (await canLaunchUrl(uri)) {
+                    await launchUrl(uri);
+                  } else if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text('Unable to open phone dialer.'),
+                        behavior: SnackBarBehavior.floating,
+                      ),
+                    );
+                  }
                 },
               ),
             ],

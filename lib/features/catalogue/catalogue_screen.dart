@@ -483,7 +483,11 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                               _dietaryFilter == 'ALL',
                               () {
                                 setModalState(() => _dietaryFilter = 'ALL');
-                                setState(() {});
+                                setState(() {
+                                  if (_quickFilter == 'VEG' || _quickFilter == 'NON_VEG') {
+                                    _quickFilter = 'ALL';
+                                  }
+                                });
                               },
                             ),
                             _buildModalFilterChip(
@@ -491,7 +495,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                               _dietaryFilter == 'VEG',
                               () {
                                 setModalState(() => _dietaryFilter = 'VEG');
-                                setState(() {});
+                                setState(() => _quickFilter = 'VEG');
                               },
                             ),
                             _buildModalFilterChip(
@@ -499,7 +503,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                               _dietaryFilter == 'NON_VEG',
                               () {
                                 setModalState(() => _dietaryFilter = 'NON_VEG');
-                                setState(() {});
+                                setState(() => _quickFilter = 'NON_VEG');
                               },
                             ),
                             _buildModalFilterChip(
@@ -507,7 +511,11 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                               _dietaryFilter == 'VEGAN',
                               () {
                                 setModalState(() => _dietaryFilter = 'VEGAN');
-                                setState(() {});
+                                setState(() {
+                                  if (_quickFilter == 'VEG' || _quickFilter == 'NON_VEG') {
+                                    _quickFilter = 'ALL';
+                                  }
+                                });
                               },
                             ),
                           ],
@@ -999,17 +1007,173 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                   color: Colors.white,
                   child: Column(
                     children: [
-                      // Step 1: Member Selector (Section 8)
-                      if (_members.isNotEmpty) _buildMemberSelector(),
+                      // Persistent Rounded Search Bar with Filter Icon
+                      _buildSearchBarWithFilter(),
+                      const SizedBox(height: 6),
+
+                      // Segmented Veg / Non-Veg Toggle
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Container(
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(
+                            color: AppColors.slate100,
+                            borderRadius: BorderRadius.circular(24),
+                            border: Border.all(color: AppColors.slate200),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _quickFilter = _quickFilter == 'VEG' ? 'ALL' : 'VEG';
+                                      _dietaryFilter = _quickFilter;
+                                      _loadDishes(showSpinner: true);
+                                    });
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _quickFilter == 'VEG'
+                                          ? const Color(0xFF6366F1)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.eco_rounded,
+                                          size: 15,
+                                          color: _quickFilter == 'VEG'
+                                              ? Colors.white
+                                              : const Color(0xFF16A34A),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Veg',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: _quickFilter == 'VEG'
+                                                ? Colors.white
+                                                : AppColors.slate700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: GestureDetector(
+                                  onTap: () {
+                                    setState(() {
+                                      _quickFilter = _quickFilter == 'NON_VEG' ? 'ALL' : 'NON_VEG';
+                                      _dietaryFilter = _quickFilter;
+                                      _loadDishes(showSpinner: true);
+                                    });
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    padding: const EdgeInsets.symmetric(vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: _quickFilter == 'NON_VEG'
+                                          ? const Color(0xFFEA580C)
+                                          : Colors.transparent,
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.restaurant_rounded,
+                                          size: 15,
+                                          color: _quickFilter == 'NON_VEG'
+                                              ? Colors.white
+                                              : const Color(0xFFEA580C),
+                                        ),
+                                        const SizedBox(width: 6),
+                                        Text(
+                                          'Non-Veg',
+                                          style: TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w700,
+                                            color: _quickFilter == 'NON_VEG'
+                                                ? Colors.white
+                                                : AppColors.slate700,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+
+                      // Curated Collection Pills (Everyday / Nutritionist Recommended / ebic Most Favourite)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: _buildCollectionPill(
+                                icon: Icons.star_outline_rounded,
+                                iconColor: AppColors.slate600,
+                                label: 'Normal Everyday Dishes',
+                                selected: _sortBy == 'RECOMMENDED' && _quickFilter == 'ALL',
+                                onTap: () {
+                                  setState(() {
+                                    _sortBy = 'RECOMMENDED';
+                                    _quickFilter = 'ALL';
+                                    _loadDishes(showSpinner: true);
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _buildCollectionPill(
+                                icon: Icons.verified_rounded,
+                                iconColor: const Color(0xFF6366F1),
+                                label: 'Nutritionist Recommended',
+                                selected: _quickFilter == 'HIGH_PROTEIN',
+                                onTap: () {
+                                  setState(() {
+                                    _quickFilter = _quickFilter == 'HIGH_PROTEIN' ? 'ALL' : 'HIGH_PROTEIN';
+                                    _loadDishes(showSpinner: true);
+                                  });
+                                },
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: _buildCollectionPill(
+                                icon: Icons.favorite_rounded,
+                                iconColor: const Color(0xFFEA580C),
+                                label: 'ebic Most Favourite',
+                                selected: _quickFilter == 'QUICK',
+                                onTap: () {
+                                  setState(() {
+                                    _quickFilter = _quickFilter == 'QUICK' ? 'ALL' : 'QUICK';
+                                    _loadDishes(showSpinner: true);
+                                  });
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 6),
 
                       // Step 2: Meal Occasion Segmented Switcher (Breakfast, Lunch, Dinner, B+L, L+D)
                       _buildOccasionSwitcher(),
-
-                      // Step 3: Expandable Search Bar (displayed when search icon clicked)
-                      if (_isSearchExpanded || _searchQuery.isNotEmpty) ...[
-                        _buildSearchBarWithFilter(),
-                        const SizedBox(height: 4),
-                      ],
 
                       // Step 4: Unified Categories & Quick Filters (Single row)
                       _buildUnifiedFilterBar(),
@@ -1087,160 +1251,6 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
         ),
       ),
     );
-  }
-
-  Widget _buildMemberSelector() {
-    return Container(
-      height: 46,
-      margin: const EdgeInsets.only(top: 6),
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        itemCount: _members.length + 1,
-        separatorBuilder: (_, __) => const SizedBox(width: 8),
-        itemBuilder: (context, index) {
-          if (index == _members.length) {
-            return Material(
-              color: Colors.transparent,
-              child: InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onTap: _showAddMemberModalSheet,
-                highlightColor: Colors.transparent,
-                focusColor: Colors.transparent,
-                splashColor: AppColors.primary.withOpacity(0.12),
-                child: Ink(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppColors.slate100,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(color: AppColors.slate300),
-                  ),
-                  child: const Row(
-                    children: [
-                      Icon(
-                        Icons.person_add_alt_1_rounded,
-                        size: 15,
-                        color: AppColors.primary,
-                      ),
-                      SizedBox(width: 5),
-                      Text(
-                        'Add Member',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            );
-          }
-
-          final member = _members[index];
-          final isSelected = _selectedMember?.id == member.id;
-          final memberDishes = (_cart.itemsGroupedByMember[member.id] ?? [])
-              .fold<int>(0, (sum, i) => sum + i.servings);
-
-          return Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: () {
-                setState(() => _selectedMember = member);
-                _cart.setMember(member.id, member.name);
-                _validateSelection();
-              },
-              highlightColor: Colors.transparent,
-              focusColor: Colors.transparent,
-              splashColor: AppColors.primary.withOpacity(0.12),
-              child: Ink(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: isSelected ? AppColors.primarySubtle : Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                    color: isSelected ? AppColors.primary : AppColors.slate300,
-                    width: isSelected ? 1.5 : 1,
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircleAvatar(
-                      radius: 12,
-                      backgroundColor: isSelected
-                          ? AppColors.primary
-                          : AppColors.slate400,
-                      child: Text(
-                        member.name.isNotEmpty
-                            ? member.name[0].toUpperCase()
-                            : 'M',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      memberDishes > 0
-                          ? '${member.name} ($memberDishes)'
-                          : member.name,
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: isSelected
-                            ? FontWeight.bold
-                            : FontWeight.w600,
-                        color: isSelected
-                            ? AppColors.primaryDark
-                            : AppColors.slate800,
-                      ),
-                    ),
-                    if (member.isCoveredByHealthPass) ...[
-                      const SizedBox(width: 4),
-                      const Icon(
-                        Icons.verified_rounded,
-                        size: 13,
-                        color: AppColors.primary,
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-
-  /// Members are real household records — adding one goes through the
-  /// profile member form (which persists it) and the list is reloaded.
-  Future<void> _showAddMemberModalSheet() async {
-    if (!SessionManager().isAuthenticated) {
-      Navigator.pushNamed(context, AppRoutes.login);
-      return;
-    }
-    final previousIds = _members.map((m) => m.id).toSet();
-    final added = await Navigator.pushNamed(context, AppRoutes.memberForm);
-    if (added != true || !mounted) return;
-    await _loadMembers();
-    final newMember = _members.where((m) => !previousIds.contains(m.id));
-    if (newMember.isNotEmpty && mounted) {
-      setState(() {
-        _selectedMember = newMember.first;
-        _cart.setMember(newMember.first.id, newMember.first.name);
-      });
-    }
   }
 
   Widget _buildOccasionSwitcher() {
@@ -1416,11 +1426,82 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
     );
   }
 
+  Widget _buildCollectionPill({
+    required IconData icon,
+    required Color iconColor,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          decoration: BoxDecoration(
+            color: selected
+                ? const Color(0xFF635BFF).withValues(alpha: 0.12)
+                : (isDark
+                    ? AppColors.slate800
+                    : const Color(0xFFFFF4E6).withValues(alpha: 0.72)),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFF635BFF)
+                  : (isDark
+                      ? AppColors.slate700
+                      : const Color(0xFFF3E4D2)),
+              width: selected ? 1.4 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 24,
+                height: 24,
+                decoration: BoxDecoration(
+                  color: iconColor.withValues(alpha: 0.14),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, size: 14, color: iconColor),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  label,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    height: 1.15,
+                    fontWeight: selected ? FontWeight.w800 : FontWeight.w700,
+                    color: selected
+                        ? const Color(0xFF635BFF)
+                        : (isDark ? Colors.white : AppColors.slate800),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildUnifiedFilterBar() {
+    final hasExtraCategory = _categories.any(
+      (c) => (c['code']?.toString().toUpperCase() ?? '') == 'EXTRA',
+    );
     final filters = [
       {'key': 'ALL', 'label': 'All Dishes', 'isCat': true},
       {'key': 'VEG', 'label': '🥦 Pure Veg', 'isCat': false},
       {'key': 'NON_VEG', 'label': '🍗 Non-Veg', 'isCat': false},
+      if (!hasExtraCategory)
+        {'key': 'EXTRA', 'label': '🍚 Extra', 'isCat': true},
       {'key': 'HIGH_PROTEIN', 'label': '💪 20g+ Protein', 'isCat': false},
       {'key': 'QUICK', 'label': '⚡ Quick (≤20m)', 'isCat': false},
       {'key': 'LOW_CAL', 'label': '🥗 ≤350 kcal', 'isCat': false},
@@ -1462,6 +1543,7 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
               setState(() {
                 if (key == 'ALL') {
                   _quickFilter = 'ALL';
+                  _dietaryFilter = 'ALL';
                   _selectedCategory = 'ALL';
                   _loadDishes(showSpinner: true);
                 } else if (isCat) {
@@ -1470,6 +1552,9 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                   _loadDishes(showSpinner: true);
                 } else {
                   _quickFilter = (_quickFilter == key) ? 'ALL' : key;
+                  if (key == 'VEG' || key == 'NON_VEG') {
+                    _dietaryFilter = _quickFilter;
+                  }
                   _loadDishes(showSpinner: true);
                 }
               });
@@ -1707,21 +1792,15 @@ class _CatalogueScreenState extends State<CatalogueScreen> {
                       color: Colors.transparent,
                       child: InkWell(
                         onTap: () {
-                          if (!SessionManager().isAuthenticated) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Please sign in to add dishes to your chef booking.'),
-                                behavior: SnackBarBehavior.floating,
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => DishDetailScreen(
+                                dish: dish,
+                                memberId: activeMemberId,
+                                memberName: activeMemberName,
                               ),
-                            );
-                            Navigator.pushNamed(context, AppRoutes.login);
-                            return;
-                          }
-                          _cart.addDishForMember(
-                            dish,
-                            activeMemberId,
-                            activeMemberName,
-                            servings: 1,
+                            ),
                           );
                         },
                         borderRadius: BorderRadius.circular(8),

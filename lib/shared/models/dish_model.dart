@@ -39,6 +39,11 @@ class DishModel {
 
   int get cookTimeMinutes => baseCookTimeMin;
 
+  int cookTimeForServings(int servings) {
+    final safeServings = servings < 1 ? 1 : servings;
+    return baseCookTimeMin + (safeServings - 1) * perServingIncMin;
+  }
+
   /// Returns full list of all available images (gallery + primary)
   List<String> get allImages {
     final list = <String>[];
@@ -58,7 +63,10 @@ class DishModel {
   /// Veg/Non-Veg filter always agree.
   bool get isVegetarian => dietaryTags.any((t) {
         final tag = t.trim().toLowerCase();
-        return tag == 'vegetarian' || tag == 'vegan';
+        return tag == 'vegetarian' ||
+            tag == 'vegan' ||
+            tag == 'veg' ||
+            tag == 'pure veg';
       });
 
   bool get isVegan => dietaryTags.any((t) => t.trim().toLowerCase() == 'vegan');

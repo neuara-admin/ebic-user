@@ -100,7 +100,7 @@ class _AddressFormScreenState extends State<AddressFormScreen> {
     _landmarkCtrl = TextEditingController(text: a?.landmark ?? '');
     _cityCtrl = TextEditingController(text: a?.city ?? '');
     _stateCtrl = TextEditingController(text: a?.state ?? '');
-    _postalCtrl = TextEditingController(text: a?.postalCode ?? '500033');
+    _postalCtrl = TextEditingController(text: a?.postalCode ?? '');
 
     _isDefault = a?.isDefault ?? false;
 

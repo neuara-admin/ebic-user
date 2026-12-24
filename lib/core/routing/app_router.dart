@@ -226,9 +226,15 @@ class AppRouter {
       case AppRoutes.bookChef:
         return MaterialPageRoute(builder: (_) => const BookingTypeScreen());
       case AppRoutes.bookChefAssigned:
-        return MaterialPageRoute(builder: (_) => const AssignedMealScreen());
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const AssignedMealScreen(),
+        );
       case AppRoutes.bookChefCatalogue:
-        return MaterialPageRoute(builder: (_) => const CatalogueScreen());
+        return MaterialPageRoute(
+          settings: settings,
+          builder: (_) => const CatalogueScreen(),
+        );
       case AppRoutes.bookChefQuote:
         final config = (args is Map<String, dynamic>)
             ? args

@@ -114,16 +114,17 @@ class _ConsultationListScreenState extends State<ConsultationListScreen> with Si
           }
         }
 
+        final hasActivePass = pass != null && pass.isActive && !pass.isExpired;
         setState(() {
           _activePass = pass;
           _consultations = parsedConsultations;
-          if (preResolvedDietitian != null) {
-            _assignedDietitian = preResolvedDietitian;
-          }
+          _assignedDietitian = hasActivePass ? preResolvedDietitian : null;
           _isLoading = false;
         });
 
-        _resolveAssignedDietitian(pass, parsedConsultations);
+        if (hasActivePass) {
+          _resolveAssignedDietitian(pass, parsedConsultations);
+        }
       }
     } catch (_) {
       if (mounted) setState(() => _isLoading = false);
@@ -751,6 +752,28 @@ class _ConsultationListScreenState extends State<ConsultationListScreen> with Si
                   ],
                 ),
               ),
+              // Change Dietitian Action Button
+              InkWell(
+                onTap: () => Navigator.pushNamed(context, AppRoutes.dietitianSelect),
+                borderRadius: BorderRadius.circular(20),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.slate100,
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.slate300),
+                  ),
+                  child: const Text(
+                    'Change',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.slate700,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
               // View Profile Action Button
               InkWell(
                 onTap: () {

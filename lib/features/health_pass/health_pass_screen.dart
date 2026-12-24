@@ -188,7 +188,9 @@ class _HealthPassScreenState extends State<HealthPassScreen> {
                           ),
                         ),
                       )
-                    : _activePass == null
+                    : (_activePass == null ||
+                            _activePass!.isExpired ||
+                            !_activePass!.isActive)
                         ? _buildNoPassView(isDark)
                         : _buildActivePassView(_activePass!, isDark),
               ),

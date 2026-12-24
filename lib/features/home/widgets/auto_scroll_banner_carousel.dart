@@ -117,6 +117,7 @@ class _AutoScrollBannerCarouselState extends State<AutoScrollBannerCarousel> {
   Timer? _autoScrollTimer;
   final ValueNotifier<int> _currentPageNotifier = ValueNotifier<int>(0);
   int _currentPage = 0;
+  int _scrollDirection = 1;
   bool _isUserInteracting = false;
 
   List<BannerMediaItem> get _banners => widget.banners;
@@ -149,9 +150,14 @@ class _AutoScrollBannerCarouselState extends State<AutoScrollBannerCarousel> {
 
     final seconds = widget.settings.autoScrollIntervalSeconds.clamp(2, 60);
     _autoScrollTimer = Timer.periodic(Duration(seconds: seconds), (_) {
-      if (_isUserInteracting || !mounted || _banners.isEmpty) return;
+      if (_isUserInteracting || !mounted || _banners.length <= 1) return;
       if (!_pageController.hasClients) return;
-      final nextPage = (_currentPage + 1) % _banners.length;
+      if (_currentPage >= _banners.length - 1) {
+        _scrollDirection = -1;
+      } else if (_currentPage <= 0) {
+        _scrollDirection = 1;
+      }
+      final nextPage = (_currentPage + _scrollDirection).clamp(0, _banners.length - 1);
       _pageController.animateToPage(
         nextPage,
         duration: const Duration(milliseconds: 500),

@@ -581,10 +581,9 @@ class _PaymentCheckoutScreenState extends State<PaymentCheckoutScreen> {
 
       if (!mounted) return;
 
-      Navigator.pushNamedAndRemoveUntil(
+      Navigator.pushNamed(
         context,
         AppRoutes.bookChefFailure,
-        (route) => route.isFirst,
         arguments: {
           'orderId': null, // Booking was not created
           'errorMessage': errStr,
